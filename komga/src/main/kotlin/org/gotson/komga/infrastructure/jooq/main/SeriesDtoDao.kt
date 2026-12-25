@@ -37,6 +37,7 @@ import org.jooq.SelectOnConditionStep
 import org.jooq.impl.DSL
 import org.jooq.impl.DSL.count
 import org.jooq.impl.DSL.countDistinct
+import org.jooq.impl.DSL.inline
 import org.jooq.impl.DSL.lower
 import org.jooq.impl.DSL.substring
 import org.springframework.beans.factory.annotation.Qualifier
@@ -113,7 +114,7 @@ class SeriesDtoDao(
     requireNotNull(context.userId) { "Missing userId in search context" }
 
     val (conditions, joins) = SeriesSearchHelper(context).toCondition(search.condition)
-    val conditionsRefined = conditions.and(search.regexSearch?.let { it.second.toColumn().likeRegex(it.first) } ?: DSL.noCondition())
+    val conditionsRefined = conditions.and(search.regexSearch?.let { it.second.toColumn().likeRegex("(?i)${it.first}") } ?: DSL.noCondition())
 
     return findAll(conditionsRefined, context.userId, pageable, joins, search.fullTextSearch)
   }
@@ -138,12 +139,13 @@ class SeriesDtoDao(
     requireNotNull(context.userId) { "Missing userId in search context" }
 
     val (conditions, joins) = SeriesSearchHelper(context).toCondition(search.condition)
-    val conditionsRefined = conditions.and(search.regexSearch?.let { it.second.toColumn().likeRegex(it.first) } ?: DSL.noCondition())
+    val conditionsRefined = conditions.and(search.regexSearch?.let { it.second.toColumn().likeRegex("(?i)${it.first}") } ?: DSL.noCondition())
 
     val seriesIds = luceneHelper.searchEntitiesIds(search.fullTextSearch, LuceneEntity.Series)
     val searchCondition = s.ID.inOrNoCondition(seriesIds)
 
-    val firstChar = lower(substring(d.TITLE_SORT, 1, 1))
+    // PostgreSQL would not consider the select and group by expressions to be the same with bind parameters
+    val firstChar = lower(substring(d.TITLE_SORT, inline(1), inline(1)))
     return dslRO
       .select(firstChar, count())
       .from(s)
@@ -174,6 +176,7 @@ class SeriesDtoDao(
       }.where(conditionsRefined)
       .and(searchCondition)
       .groupBy(firstChar)
+      .orderBy(firstChar)
       .map {
         GroupCountDto(it.value1(), it.value2())
       }

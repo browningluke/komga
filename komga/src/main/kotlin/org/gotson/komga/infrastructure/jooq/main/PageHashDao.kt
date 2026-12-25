@@ -102,13 +102,15 @@ class PageHashDao(
 
   override fun findAllUnknown(pageable: Pageable): Page<PageHashUnknown> {
     val bookCount = DSL.count(p.BOOK_ID)
+    // the file size is not part of the grouping, and must be aggregated
+    val fileSize = DSL.max(p.FILE_SIZE)
     val query =
       dslRO
         .select(
           p.FILE_HASH,
-          p.FILE_SIZE,
+          fileSize,
           bookCount.`as`("count"),
-          (bookCount * p.FILE_SIZE).`as`("totalSize"),
+          (bookCount * fileSize).`as`("totalSize"),
         ).from(p)
         .where(p.FILE_HASH.ne(""))
         .and(
@@ -121,7 +123,7 @@ class PageHashDao(
         ).groupBy(p.FILE_HASH)
         .having(DSL.count(p.BOOK_ID).gt(1))
 
-    val orderBy = pageable.sort.toOrderBy(sortsUnknown)
+    val orderBy = pageable.sort.toOrderBy(sortsUnknown + mapOf("fileSize" to fileSize, "size" to fileSize))
 
     val count = if (pageable.isUnpaged) null else dslRO.fetchCount(query)
 

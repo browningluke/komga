@@ -50,6 +50,8 @@ class TasksDao(
       tasksAvailableCondition,
     )
 
+  // the task is selected then updated, 2 threads must not select the same one
+  @Synchronized
   @Transactional
   override fun takeFirst(owner: String): Task? {
     val task =

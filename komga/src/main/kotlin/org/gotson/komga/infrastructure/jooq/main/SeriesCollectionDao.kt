@@ -61,6 +61,7 @@ class SeriesCollectionDao(
       .where(c.ID.eq(collectionId))
       .apply { context.libraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
       .apply { if (context.restrictions.isRestricted) and(context.restrictions.toCondition()) }
+      .groupBy(*c.fields())
       .fetchAndMap(dslRO, context.libraryIds, context.restrictions)
       .firstOrNull()
 
@@ -110,6 +111,7 @@ class SeriesCollectionDao(
           .selectBase(context.restrictions.isRestricted)
           .where(conditions)
           .apply { if (queryIds != null) and(c.ID.`in`(queryIds)) }
+          .groupBy(*c.fields())
           .orderBy(orderBy)
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchAndMap(dslRO, context.libraryIds, context.restrictions)
@@ -151,6 +153,7 @@ class SeriesCollectionDao(
       .where(c.ID.`in`(queryIds))
       .apply { context.libraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
       .apply { if (context.restrictions.isRestricted) and(context.restrictions.toCondition()) }
+      .groupBy(*c.fields())
       .fetchAndMap(dslRO, context.libraryIds, context.restrictions)
   }
 
@@ -173,12 +176,13 @@ class SeriesCollectionDao(
     dslRO
       .selectBase()
       .where(c.NAME.equalIgnoreCase(name))
+      .groupBy(*c.fields())
       .fetchAndMap(dslRO, null)
       .firstOrNull()
 
   private fun DSLContext.selectBase(joinOnSeriesMetadata: Boolean = false) =
     this
-      .selectDistinct(*c.fields())
+      .select(*c.fields())
       .from(c)
       .leftJoin(cs)
       .on(c.ID.eq(cs.COLLECTION_ID))

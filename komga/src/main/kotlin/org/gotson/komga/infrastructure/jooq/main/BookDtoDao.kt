@@ -10,6 +10,8 @@ import org.gotson.komga.infrastructure.jooq.BookSearchHelper
 import org.gotson.komga.infrastructure.jooq.RequiredJoin
 import org.gotson.komga.infrastructure.jooq.SplitDslDaoBase
 import org.gotson.komga.infrastructure.jooq.TempTable.Companion.useTempTable
+import org.gotson.komga.infrastructure.jooq.ascNullsFirst
+import org.gotson.komga.infrastructure.jooq.descNullsLast
 import org.gotson.komga.infrastructure.jooq.noCase
 import org.gotson.komga.infrastructure.jooq.rlbAlias
 import org.gotson.komga.infrastructure.jooq.sortByValues
@@ -258,7 +260,7 @@ class BookDtoDao(
         emptyList()
       else
         query
-          .orderBy(sortField.desc())
+          .orderBy(sortField.descNullsLast())
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchAndMap(dslRO)
 
@@ -373,7 +375,7 @@ class BookDtoDao(
           .where(rlb.READLIST_ID.eq(readList.id))
           .apply { if (context.restrictions.isRestricted) and(context.restrictions.toCondition()) }
           .apply { context.libraryIds?.let { and(b.LIBRARY_ID.`in`(it)) } }
-          .orderBy(d.RELEASE_DATE)
+          .orderBy(d.RELEASE_DATE.ascNullsFirst())
           .fetch(b.ID)
 
       val bookIndex = bookIds.indexOfFirst { it == bookId }

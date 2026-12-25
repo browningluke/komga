@@ -1,7 +1,9 @@
 package org.gotson.komga.infrastructure.configuration
 
 import jakarta.annotation.PostConstruct
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Positive
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.convert.DurationUnit
@@ -44,6 +46,12 @@ class KomgaProperties {
 
   var sessionsDb = Database()
 
+  /**
+   * When [Postgresql.url] is set, PostgreSQL is used instead of SQLite for all databases.
+   */
+  @Valid
+  var postgresql = Postgresql()
+
   var cors = Cors()
 
   var lucene = Lucene()
@@ -79,6 +87,38 @@ class KomgaProperties {
     var pragmas: Map<String, String> = emptyMap()
 
     var checkLocalFilesystem: Boolean = true
+  }
+
+  class Postgresql {
+    var url: String? = null
+
+    var username: String? = null
+
+    var password: String? = null
+
+    /**
+     * Schema for the main database. Tasks and sessions use the same name suffixed with _tasks and _sessions.
+     */
+    @get:Pattern(regexp = "[a-z_][a-z0-9_]{0,50}")
+    var schema: String = "komga"
+
+    @get:Positive
+    var poolSize: Int = 10
+
+    /**
+     * Writes are serialized by default, like for SQLite.
+     */
+    @get:Positive
+    var writePoolSize: Int = 1
+
+    val enabled: Boolean
+      get() = !url.isNullOrBlank()
+
+    val tasksSchema: String
+      get() = "${schema}_tasks"
+
+    val sessionsSchema: String
+      get() = "${schema}_sessions"
   }
 
   class Fonts {

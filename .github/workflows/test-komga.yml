@@ -87,3 +87,39 @@ jobs:
         with:
           name: conveyor-required-jdk-modules
           path: ./output/required-jdk-modules.txt
+
+  test-postgresql:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # oldest and newest supported versions
+        postgresql: [ 15, 18 ]
+      fail-fast: false
+    name: Test Komga - PostgreSQL ${{ matrix.postgresql }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: 21
+          java-package: 'jdk'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+
+      # not using a service, as it can't be configured with a command. Every Spring context keeps its connections open.
+      - name: Start PostgreSQL
+        run: |
+          docker run -d --name postgresql -p 5432:5432 -e POSTGRES_USER=komga -e POSTGRES_PASSWORD=komga -e POSTGRES_DB=komga postgres:${{ matrix.postgresql }} -c max_connections=500 -c max_locks_per_transaction=256
+          timeout 60 sh -c 'until docker exec postgresql pg_isready -h localhost -U komga; do sleep 1; done'
+
+      - name: Test
+        run: ./gradlew :komga:testPostgresql
+
+      - name: Upload Unit Test Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-postgresql-${{ matrix.postgresql }}
+          path: komga/build/reports/tests/

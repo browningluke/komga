@@ -44,6 +44,8 @@ class LibraryDao(
   override fun findAll(): Collection<Library> =
     dslRO
       .selectBase()
+      // updated rows would change position with PostgreSQL
+      .orderBy(l.CREATED_DATE, l.ID)
       .fetchAndMap()
 
   override fun findAllByIds(libraryIds: Collection<String>): Collection<Library> =

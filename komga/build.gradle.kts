@@ -4,6 +4,8 @@ import org.flywaydb.gradle.task.FlywayMigrateTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.util.prefixIfNot
 import org.jooq.meta.kotlin.database
+import org.jooq.meta.kotlin.forcedType
+import org.jooq.meta.kotlin.forcedTypes
 import org.jooq.meta.kotlin.generator
 import org.jooq.meta.kotlin.jdbc
 import org.jooq.meta.kotlin.target
@@ -78,6 +80,7 @@ dependencies {
   kapt("org.springframework.boot:spring-boot-configuration-processor:${libs.versions.springboot.get()}")
 
   implementation("org.flywaydb:flyway-core")
+  runtimeOnly("org.flywaydb:flyway-database-postgresql")
 
   api("io.github.oshai:kotlin-logging-jvm:8.0.4")
 
@@ -127,6 +130,7 @@ dependencies {
   implementation("com.github.ben-manes.caffeine:caffeine")
 
   implementation("org.xerial:sqlite-jdbc:${libs.versions.sqliteJdbc.get()}")
+  runtimeOnly("org.postgresql:postgresql")
   jooqGenerator("org.xerial:sqlite-jdbc:${libs.versions.sqliteJdbc.get()}")
 
   if (version.toString().endsWith(".0.0")) {
@@ -176,6 +180,26 @@ tasks {
     useJUnitPlatform()
     systemProperty("spring.profiles.active", "test")
     maxHeapSize = "1G"
+  }
+
+  // runs the same tests as the 'test' task, against a PostgreSQL database
+  register<Test>("testPostgresql") {
+    description = "Runs the test suite against PostgreSQL"
+    group = "verification"
+    val testSourceSet = sourceSets.test.get()
+    testClassesDirs = testSourceSet.output.classesDirs
+    classpath = testSourceSet.runtimeClasspath
+
+    systemProperty("komga.postgresql.url", providers.environmentVariable("KOMGA_TEST_POSTGRESQL_URL").getOrElse("jdbc:postgresql://localhost:5432/komga"))
+    systemProperty("komga.postgresql.username", providers.environmentVariable("KOMGA_TEST_POSTGRESQL_USERNAME").getOrElse("komga"))
+    systemProperty("komga.postgresql.password", providers.environmentVariable("KOMGA_TEST_POSTGRESQL_PASSWORD").getOrElse("komga"))
+    // each Spring context gets its own schemas
+    systemProperty("komga.postgresql.schema", "test_\${random.int(1000000000)}")
+    systemProperty("komga.postgresql.pool-size", "2")
+    // dates must be stored as UTC regardless of the timezone
+    systemProperty("user.timezone", "America/New_York")
+    // SQLite specific
+    exclude("**/DataSourcesConfigurationTest*")
   }
 
   withType<Jar> {
@@ -347,6 +371,13 @@ jooq {
         generator {
           database {
             name = "org.jooq.meta.sqlite.SQLiteDatabase"
+            // the default precision is 0, and PostgreSQL would round to the second
+            forcedTypes {
+              forcedType {
+                name = "TIMESTAMP(6)"
+                includeTypes = "datetime"
+              }
+            }
           }
           target {
             packageName = "org.gotson.komga.jooq.main"
@@ -364,6 +395,13 @@ jooq {
         generator {
           database {
             name = "org.jooq.meta.sqlite.SQLiteDatabase"
+            // the default precision is 0, and PostgreSQL would round to the second
+            forcedTypes {
+              forcedType {
+                name = "TIMESTAMP(6)"
+                includeTypes = "datetime"
+              }
+            }
           }
           target {
             packageName = "org.gotson.komga.jooq.tasks"

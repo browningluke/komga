@@ -38,6 +38,8 @@ class KomgaUserDao(
   override fun findAll(): Collection<KomgaUser> =
     dslRO
       .selectBase()
+      // updated rows would change position with PostgreSQL
+      .orderBy(u.CREATED_DATE, u.ID)
       .fetchAndMap(dslRO)
 
   override fun findApiKeyByUserId(userId: String): Collection<ApiKey> =

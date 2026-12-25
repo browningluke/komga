@@ -2,6 +2,7 @@ package org.gotson.komga.infrastructure.jooq
 
 import com.github.f4b6a3.tsid.TsidCreator
 import org.jooq.DSLContext
+import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import java.io.Closeable
 
@@ -11,6 +12,8 @@ import java.io.Closeable
  * by using a sub-select instead.
  *
  * The table name is automatically generated, and the table is dropped when the object is closed.
+ *
+ * On PostgreSQL no table is created, the values are bound as an array instead.
  */
 class TempTable private constructor(
   private val dslContext: DSLContext,
@@ -19,6 +22,10 @@ class TempTable private constructor(
   constructor(dslContext: DSLContext) : this(dslContext, generateName())
 
   private var created = false
+
+  // PostgreSQL can bind an array, which avoids the cost of creating tables
+  private val useArray = dslContext.family() == SQLDialect.POSTGRES
+  private var values: Collection<String> = emptyList()
 
   fun create() {
     dslContext.execute("CREATE TEMPORARY TABLE $name (STRING varchar NOT NULL PRIMARY KEY );")
@@ -29,6 +36,10 @@ class TempTable private constructor(
     batchSize: Int,
     collection: Collection<String>,
   ) {
+    if (useArray) {
+      values = values + collection
+      return
+    }
     if (!created) create()
     if (collection.isNotEmpty()) {
       collection.chunked(batchSize).forEach { chunk ->
@@ -47,7 +58,10 @@ class TempTable private constructor(
     }
   }
 
-  fun selectTempStrings() = dslContext.select(DSL.field(DSL.name("STRING"), String::class.java)).from(DSL.table(DSL.name(name)))
+  fun selectTempStrings() =
+    dslContext
+      .select(DSL.field(DSL.name("STRING"), String::class.java))
+      .from(if (useArray) DSL.unnest(values.toTypedArray()).`as`(name, "STRING") else DSL.table(DSL.name(name)))
 
   override fun close() {
     if (created) dslContext.dropTableIfExists(name).execute()

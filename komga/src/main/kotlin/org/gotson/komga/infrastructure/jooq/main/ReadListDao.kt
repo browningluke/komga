@@ -62,6 +62,7 @@ class ReadListDao(
       .where(rl.ID.eq(readListId))
       .apply { context.libraryIds?.let { and(b.LIBRARY_ID.`in`(it)) } }
       .apply { if (context.restrictions.isRestricted) and(context.restrictions.toCondition()) }
+      .groupBy(*rl.fields())
       .fetchAndMap(dslRO, context.libraryIds, context.restrictions)
       .firstOrNull()
 
@@ -110,6 +111,7 @@ class ReadListDao(
           .selectBase(context.restrictions.isRestricted)
           .where(conditions)
           .apply { if (queryIds != null) and(rl.ID.`in`(queryIds)) }
+          .groupBy(*rl.fields())
           .orderBy(orderBy)
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchAndMap(dslRO, context.libraryIds, context.restrictions)
@@ -151,6 +153,7 @@ class ReadListDao(
       .where(rl.ID.`in`(queryIds))
       .apply { context.libraryIds?.let { and(b.LIBRARY_ID.`in`(it)) } }
       .apply { if (context.restrictions.isRestricted) and(context.restrictions.toCondition()) }
+      .groupBy(*rl.fields())
       .fetchAndMap(dslRO, context.libraryIds, context.restrictions)
   }
 
@@ -173,12 +176,13 @@ class ReadListDao(
     dslRO
       .selectBase()
       .where(rl.NAME.equalIgnoreCase(name))
+      .groupBy(*rl.fields())
       .fetchAndMap(dslRO, null)
       .firstOrNull()
 
   private fun DSLContext.selectBase(joinOnSeriesMetadata: Boolean = false) =
     this
-      .selectDistinct(*rl.fields())
+      .select(*rl.fields())
       .from(rl)
       .leftJoin(rlb)
       .on(rl.ID.eq(rlb.READLIST_ID))

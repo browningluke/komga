@@ -19,6 +19,7 @@ class ConfigurationChecker(
 
   @PostConstruct
   fun checkDatabasesPath() {
+    if (komgaProperties.postgresql.enabled) return
     checkDatabaseIsLocal(komgaProperties.database, "komga.database.check-local-filesystem: false")
     checkDatabaseIsLocal(komgaProperties.tasksDb, "komga.tasks-db.check-local-filesystem: false")
   }

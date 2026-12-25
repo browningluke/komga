@@ -1,0 +1,32 @@
+services:
+  komga:
+    # replace with an image built from this repository
+    image: komga:local
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    environment:
+      KOMGA_POSTGRESQL_URL: jdbc:postgresql://postgresql:5432/komga
+      KOMGA_POSTGRESQL_USERNAME: komga
+      KOMGA_POSTGRESQL_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - ./config:/config
+      - ./data:/data
+    ports:
+      - "25600:25600"
+
+  postgresql:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: komga
+      POSTGRES_DB: komga
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgresql:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-h", "localhost", "-U", "komga" ]
+      interval: 5s
+      retries: 20
+
+volumes:
+  postgresql:

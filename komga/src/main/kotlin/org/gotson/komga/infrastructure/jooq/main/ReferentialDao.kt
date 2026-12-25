@@ -14,6 +14,8 @@ import org.gotson.komga.domain.persistence.ReferentialRepository
 import org.gotson.komga.infrastructure.jooq.ContentRestrictionsSearchHelper
 import org.gotson.komga.infrastructure.jooq.RequiredJoin
 import org.gotson.komga.infrastructure.jooq.SplitDslDaoBase
+import org.gotson.komga.infrastructure.jooq.ascNullsFirst
+import org.gotson.komga.infrastructure.jooq.descNullsLast
 import org.gotson.komga.infrastructure.jooq.udfStripAccents
 import org.gotson.komga.infrastructure.jooq.unicode3
 import org.gotson.komga.jooq.main.Tables
@@ -69,7 +71,7 @@ class ReferentialDao(
       .selectDistinct(a.NAME, a.ROLE)
       .from(a)
       .apply { filterOnLibraryIds?.let { leftJoin(b).on(a.BOOK_ID.eq(b.ID)) } }
-      .where(a.NAME.udfStripAccents().contains(search.stripAccents()))
+      .where(a.NAME.udfStripAccents().containsIgnoreCase(search.stripAccents()))
       .apply { filterOnLibraryIds?.let { and(b.LIBRARY_ID.`in`(it)) } }
       .orderBy(a.NAME.unicode3())
       .fetchInto(a)
@@ -86,7 +88,7 @@ class ReferentialDao(
       .from(bmaa)
       .leftJoin(s)
       .on(bmaa.SERIES_ID.eq(s.ID))
-      .where(bmaa.NAME.udfStripAccents().contains(search.stripAccents()))
+      .where(bmaa.NAME.udfStripAccents().containsIgnoreCase(search.stripAccents()))
       .and(s.LIBRARY_ID.eq(libraryId))
       .apply { filterOnLibraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
       .orderBy(bmaa.NAME.unicode3())
@@ -105,7 +107,7 @@ class ReferentialDao(
       .leftJoin(cs)
       .on(bmaa.SERIES_ID.eq(cs.SERIES_ID))
       .apply { filterOnLibraryIds?.let { leftJoin(s).on(bmaa.SERIES_ID.eq(s.ID)) } }
-      .where(bmaa.NAME.udfStripAccents().contains(search.stripAccents()))
+      .where(bmaa.NAME.udfStripAccents().containsIgnoreCase(search.stripAccents()))
       .and(cs.COLLECTION_ID.eq(collectionId))
       .apply { filterOnLibraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
       .orderBy(bmaa.NAME.unicode3())
@@ -122,7 +124,7 @@ class ReferentialDao(
       .selectDistinct(bmaa.NAME, bmaa.ROLE)
       .from(bmaa)
       .apply { filterOnLibraryIds?.let { leftJoin(s).on(bmaa.SERIES_ID.eq(s.ID)) } }
-      .where(bmaa.NAME.udfStripAccents().contains(search.stripAccents()))
+      .where(bmaa.NAME.udfStripAccents().containsIgnoreCase(search.stripAccents()))
       .and(bmaa.SERIES_ID.eq(seriesId))
       .apply { filterOnLibraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
       .orderBy(bmaa.NAME.unicode3())
@@ -160,7 +162,7 @@ class ReferentialDao(
       .selectDistinct(a.NAME)
       .from(a)
       .apply { filterOnLibraryIds?.let { leftJoin(b).on(a.BOOK_ID.eq(b.ID)) } }
-      .where(a.NAME.udfStripAccents().contains(search.stripAccents()))
+      .where(a.NAME.udfStripAccents().containsIgnoreCase(search.stripAccents()))
       .apply { filterOnLibraryIds?.let { and(b.LIBRARY_ID.`in`(it)) } }
       .orderBy(a.NAME.unicode3())
       .fetch(a.NAME)
@@ -554,7 +556,7 @@ class ReferentialDao(
             .on(sd.SERIES_ID.eq(s.ID))
             .where(s.LIBRARY_ID.`in`(it))
         }
-      }.orderBy(sd.AGE_RATING)
+      }.orderBy(sd.AGE_RATING.ascNullsFirst())
       .fetchSet(sd.AGE_RATING)
 
   @Deprecated("Use findAgeRatings instead")
@@ -569,7 +571,7 @@ class ReferentialDao(
       .on(sd.SERIES_ID.eq(s.ID))
       .where(s.LIBRARY_ID.`in`(libraryIds))
       .apply { filterOnLibraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
-      .orderBy(sd.AGE_RATING)
+      .orderBy(sd.AGE_RATING.ascNullsFirst())
       .fetchSet(sd.AGE_RATING)
 
   @Deprecated("Use findAgeRatings instead")
@@ -585,7 +587,7 @@ class ReferentialDao(
       .apply { filterOnLibraryIds?.let { leftJoin(s).on(sd.SERIES_ID.eq(s.ID)) } }
       .where(cs.COLLECTION_ID.eq(collectionId))
       .apply { filterOnLibraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
-      .orderBy(sd.AGE_RATING)
+      .orderBy(sd.AGE_RATING.ascNullsFirst())
       .fetchSet(sd.AGE_RATING)
 
   override fun findAgeRatings(
@@ -595,7 +597,7 @@ class ReferentialDao(
   ): Page<Int> {
     filterBy?.let { require(it.type in setOf(FilterByEntity.LIBRARY, FilterByEntity.COLLECTION)) }
 
-    return findGeneric(context, null, filterBy, pageable, sd, null, sd.SERIES_ID, null, { it?.ageRating }, Sort.by("ageRating"), listOf(sd.AGE_RATING), sortField = sd.AGE_RATING)
+    return findGeneric(context, null, filterBy, pageable, sd, null, sd.SERIES_ID, null, { it?.ageRating }, Sort.by("ageRating"), listOf(sd.AGE_RATING), sortField = sd.AGE_RATING.ascNullsFirst())
   }
 
   @Deprecated("Use findSeriesReleaseDates instead")
@@ -649,11 +651,12 @@ class ReferentialDao(
   ): Page<String> {
     filterBy?.let { require(it.type in setOf(FilterByEntity.LIBRARY, FilterByEntity.COLLECTION)) }
 
-    val sortField = bma.RELEASE_DATE.desc()
+    val yearField = DSL.year(bma.RELEASE_DATE)
+    val sortField = yearField.descNullsLast()
     val restrictionCondition = ContentRestrictionsSearchHelper(context.restrictions).toCondition()
     val query =
       dslRO
-        .selectDistinct(DSL.year(bma.RELEASE_DATE))
+        .selectDistinct(yearField)
         .from(bma)
         .apply {
           restrictionCondition.second.forEach { join ->
@@ -835,7 +838,7 @@ class ReferentialDao(
               .on(effectiveBookIdField.eq(rb.BOOK_ID))
         }.where(restrictionCondition.first)
         .apply { extraCondition?.let { and(it) } }
-        .apply { if (search != null && searchableField != null) and(searchableField.udfStripAccents().contains(search.stripAccents())) }
+        .apply { if (search != null && searchableField != null) and(searchableField.udfStripAccents().containsIgnoreCase(search.stripAccents())) }
         .apply { context.libraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
         .apply {
           filterBy?.let {

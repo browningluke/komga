@@ -8,7 +8,9 @@ import org.gotson.komga.infrastructure.datasource.SqliteUdfDataSource
 import org.gotson.komga.jooq.main.Tables
 import org.jooq.Condition
 import org.jooq.Field
+import org.jooq.SQLDialect
 import org.jooq.SortField
+import org.jooq.impl.CustomField
 import org.jooq.impl.DSL
 import org.springframework.data.domain.Sort
 import java.io.ByteArrayOutputStream
@@ -22,7 +24,25 @@ fun Field<String>.noCase() = this.collate("NOCASE")
  */
 fun Field<String>.unicode1() = this.collate(SqliteUdfDataSource.COLLATION_UNICODE_1)
 
-fun Field<String>.unicode3() = this.collate(SqliteUdfDataSource.COLLATION_UNICODE_3)
+/**
+ * On PostgreSQL the collation is declared on the columns, as ORDER BY with an explicit collation is not allowed with SELECT DISTINCT.
+ */
+fun Field<String>.unicode3(): Field<String> {
+  val field = this
+  return CustomField.of(field.unqualifiedName, field.dataType) { ctx ->
+    if (ctx.family() == SQLDialect.POSTGRES)
+      ctx.visit(field)
+    else
+      ctx.visit(field.collate(SqliteUdfDataSource.COLLATION_UNICODE_3))
+  }
+}
+
+/**
+ * Sorts null values as the smallest, which is the default for SQLite, but not for PostgreSQL.
+ */
+fun <T> Field<T>.ascNullsFirst(): SortField<T> = this.asc().nullsFirst()
+
+fun <T> Field<T>.descNullsLast(): SortField<T> = this.desc().nullsLast()
 
 fun Field<String>.udfStripAccents() = DSL.function(SqliteUdfDataSource.UDF_STRIP_ACCENTS, String::class.java, this)
 
@@ -33,7 +53,7 @@ fun Sort.toOrderBy(sorts: Map<String, Field<out Any>>): List<SortField<out Any>>
 
 fun Sort.Order.toSortField(sorts: Map<String, Field<out Any>>): SortField<out Any>? {
   val f = sorts[property] ?: return null
-  return if (isAscending) f.asc() else f.desc()
+  return if (isAscending) f.ascNullsFirst() else f.descNullsLast()
 }
 
 fun Field<String>.sortByValues(

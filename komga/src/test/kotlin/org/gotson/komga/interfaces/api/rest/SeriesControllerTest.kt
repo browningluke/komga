@@ -991,7 +991,7 @@ class SeriesControllerTest(
       bookRepository.findAll().forEach { book ->
         bookLifecycle.addThumbnailForBook(
           ThumbnailBook(
-            thumbnail = Random.nextBytes(1),
+            thumbnail = Random.nextBytes(100),
             bookId = book.id,
             type = ThumbnailBook.Type.GENERATED,
             fileSize = 0,

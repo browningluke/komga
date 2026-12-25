@@ -895,7 +895,7 @@ class BookControllerTest(
       val book = bookRepository.findAll().first()
       bookLifecycle.addThumbnailForBook(
         ThumbnailBook(
-          thumbnail = Random.nextBytes(1),
+          thumbnail = Random.nextBytes(100),
           bookId = book.id,
           type = ThumbnailBook.Type.GENERATED,
           fileSize = 0,
@@ -911,7 +911,7 @@ class BookControllerTest(
 
       bookLifecycle.addThumbnailForBook(
         ThumbnailBook(
-          thumbnail = Random.nextBytes(1),
+          thumbnail = Random.nextBytes(100),
           bookId = book.id,
           type = ThumbnailBook.Type.GENERATED,
           fileSize = 0,

@@ -3,6 +3,7 @@ package org.gotson.komga.infrastructure.jooq.main
 import org.gotson.komga.application.query.isEmpty
 import org.gotson.komga.infrastructure.jooq.SplitDslDaoBase
 import org.gotson.komga.infrastructure.jooq.toOrderBy
+import org.gotson.komga.infrastructure.jooq.withTieBreaker
 import org.gotson.komga.interfaces.api.persistence.HistoricalEventDtoRepository
 import org.gotson.komga.interfaces.api.rest.dto.HistoricalEventDto
 import org.gotson.komga.jooq.main.Tables
@@ -41,7 +42,7 @@ class HistoricalEventDtoDao(
       else
         dslRO
           .selectFrom(e)
-          .orderBy(orderBy)
+          .orderBy(orderBy.withTieBreaker(dslRO, e.ID))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .map { er ->
             val epr = dslRO.selectFrom(ep).where(ep.ID.eq(er.id)).fetch()

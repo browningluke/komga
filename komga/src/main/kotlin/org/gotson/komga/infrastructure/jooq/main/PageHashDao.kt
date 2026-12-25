@@ -9,6 +9,7 @@ import org.gotson.komga.domain.model.PageHashUnknown
 import org.gotson.komga.domain.persistence.PageHashRepository
 import org.gotson.komga.infrastructure.jooq.SplitDslDaoBase
 import org.gotson.komga.infrastructure.jooq.toOrderBy
+import org.gotson.komga.infrastructure.jooq.withTieBreaker
 import org.gotson.komga.jooq.main.Tables
 import org.gotson.komga.jooq.main.tables.records.PageHashRecord
 import org.gotson.komga.language.toCurrentTimeZone
@@ -90,7 +91,7 @@ class PageHashDao(
         emptyList()
       else
         query
-          .orderBy(orderBy)
+          .orderBy(orderBy.withTieBreaker(dslRO, ph.HASH))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetch()
           .map { it.into(ph).toDomain(it.get("count", Int::class.java)) }
@@ -132,7 +133,7 @@ class PageHashDao(
         emptyList()
       else
         query
-          .orderBy(orderBy)
+          .orderBy(orderBy.withTieBreaker(dslRO, p.FILE_HASH))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetch {
             PageHashUnknown(it.value1(), it.value2(), it.value3())
@@ -163,7 +164,7 @@ class PageHashDao(
         emptyList()
       else
         query
-          .orderBy(orderBy)
+          .orderBy(orderBy.withTieBreaker(dslRO, p.BOOK_ID, p.NUMBER))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetch {
             PageHashMatch(

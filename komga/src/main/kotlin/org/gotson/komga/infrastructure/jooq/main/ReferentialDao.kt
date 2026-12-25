@@ -18,6 +18,7 @@ import org.gotson.komga.infrastructure.jooq.ascNullsFirst
 import org.gotson.komga.infrastructure.jooq.descNullsLast
 import org.gotson.komga.infrastructure.jooq.udfStripAccents
 import org.gotson.komga.infrastructure.jooq.unicode3
+import org.gotson.komga.infrastructure.jooq.withTieBreaker
 import org.gotson.komga.jooq.main.Tables
 import org.gotson.komga.jooq.main.tables.records.BookMetadataAggregationAuthorRecord
 import org.gotson.komga.jooq.main.tables.records.BookMetadataAuthorRecord
@@ -25,8 +26,8 @@ import org.gotson.komga.jooq.main.tables.records.BookMetadataNotableEntitiesReco
 import org.gotson.komga.language.stripAccents
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.Field
 import org.jooq.OrderField
-import org.jooq.SelectFieldOrAsterisk
 import org.jooq.TableField
 import org.jooq.impl.DSL
 import org.jooq.impl.DSL.select
@@ -796,7 +797,7 @@ class ReferentialDao(
     bookIdField: TableField<*, String>?,
     mapper: (R?) -> O?,
     sort: Sort,
-    extraFields: List<SelectFieldOrAsterisk> = emptyList(),
+    extraFields: List<Field<*>> = emptyList(),
     extraCondition: Condition? = DSL.noCondition(),
     sortField: OrderField<*>? = null,
   ): Page<O> {
@@ -862,7 +863,7 @@ class ReferentialDao(
             if (sortField != null)
               orderBy(sortField)
             else if (searchableField != null)
-              orderBy(searchableField.unicode3())
+              orderBy(listOf(searchableField.unicode3()).withTieBreaker(dslRO, *extraFields.toTypedArray()))
           }.apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchInto(table)
           .mapNotNull { mapper(it) }

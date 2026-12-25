@@ -11,10 +11,12 @@ import org.gotson.komga.infrastructure.jooq.SeriesSearchHelper
 import org.gotson.komga.infrastructure.jooq.SplitDslDaoBase
 import org.gotson.komga.infrastructure.jooq.TempTable.Companion.useTempTable
 import org.gotson.komga.infrastructure.jooq.csAlias
+import org.gotson.komga.infrastructure.jooq.withTieBreaker
 import org.gotson.komga.jooq.main.Tables
 import org.gotson.komga.jooq.main.tables.records.SeriesRecord
 import org.gotson.komga.language.toCurrentTimeZone
 import org.jooq.DSLContext
+import org.jooq.OrderField
 import org.jooq.impl.DSL
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
@@ -147,6 +149,7 @@ class SeriesDao(
         emptyList()
       else
         query
+          .orderBy(emptyList<OrderField<*>>().withTieBreaker(dslRO, s.ID))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchInto(s)
           .map { it.toDomain() }

@@ -19,6 +19,7 @@ import org.gotson.komga.infrastructure.jooq.toCondition
 import org.gotson.komga.infrastructure.jooq.toOrderBy
 import org.gotson.komga.infrastructure.jooq.toSortField
 import org.gotson.komga.infrastructure.jooq.unicode3
+import org.gotson.komga.infrastructure.jooq.withTieBreaker
 import org.gotson.komga.infrastructure.search.LuceneEntity
 import org.gotson.komga.infrastructure.search.LuceneHelper
 import org.gotson.komga.infrastructure.web.toFilePath
@@ -158,7 +159,7 @@ class BookDtoDao(
             .selectBase(userId, joins)
             .where(conditions)
             .and(searchCondition)
-            .orderBy(orderBy)
+            .orderBy(orderBy.withTieBreaker(dsl, b.ID))
             .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
             .fetchAndMap(dsl)
 
@@ -260,7 +261,7 @@ class BookDtoDao(
         emptyList()
       else
         query
-          .orderBy(sortField.descNullsLast())
+          .orderBy(listOf(sortField.descNullsLast()).withTieBreaker(dslRO, b.ID))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchAndMap(dslRO)
 
@@ -288,7 +289,7 @@ class BookDtoDao(
       dslRO
         .selectBase(userId)
         .where(b.FILE_HASH.`in`(hashes.keys))
-        .orderBy(orderBy)
+        .orderBy(orderBy.withTieBreaker(dslRO, b.ID))
         .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
         .fetchAndMap(dslRO)
 

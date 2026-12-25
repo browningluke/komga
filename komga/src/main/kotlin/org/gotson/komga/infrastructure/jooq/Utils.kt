@@ -7,7 +7,9 @@ import org.gotson.komga.domain.model.MediaExtension
 import org.gotson.komga.infrastructure.datasource.SqliteUdfDataSource
 import org.gotson.komga.jooq.main.Tables
 import org.jooq.Condition
+import org.jooq.DSLContext
 import org.jooq.Field
+import org.jooq.OrderField
 import org.jooq.SQLDialect
 import org.jooq.SortField
 import org.jooq.impl.CustomField
@@ -43,6 +45,15 @@ fun Field<String>.unicode3(): Field<String> {
 fun <T> Field<T>.ascNullsFirst(): SortField<T> = this.asc().nullsFirst()
 
 fun <T> Field<T>.descNullsLast(): SortField<T> = this.desc().nullsLast()
+
+/**
+ * PostgreSQL returns ties in any order, which can change between pages, and lead to skipped or repeated rows.
+ * SQLite keeps its order.
+ */
+fun List<OrderField<*>>.withTieBreaker(
+  dsl: DSLContext,
+  vararg fields: OrderField<*>,
+): List<OrderField<*>> = if (dsl.family() == SQLDialect.POSTGRES) this + fields else this
 
 fun Field<String>.udfStripAccents() = DSL.function(SqliteUdfDataSource.UDF_STRIP_ACCENTS, String::class.java, this)
 

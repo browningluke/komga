@@ -34,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
@@ -192,6 +193,33 @@ class DatabaseParityTest(
 
     assertThat(collectionDao.findAll(context, page, null, "term").content.map { it.name }).containsExactly("b", "c", "a")
     assertThat(readListDao.findAll(context, page, null, "term").content.map { it.name }).containsExactly("b", "c", "a")
+  }
+
+  @Test
+  fun `given ties when browsing pages then elements are sorted by id`() {
+    val series = seriesRepository.findAll().map { it.id }.sorted()
+    val books = bookRepository.findAll().map { it.id }.sorted()
+    val collections = (1..30).map { SeriesCollection(name = "tie $it", seriesIds = series) }.onEach { collectionDao.insert(it) }
+    val readLists = (1..30).map { ReadList(name = "tie $it") }.onEach { readListDao.insert(it) }
+
+    // PostgreSQL moves updated rows, and would return them in a different order
+    series.reversed().forEach { seriesRepository.update(seriesRepository.findByIdOrNull(it)!!) }
+    books.reversed().forEach { bookRepository.update(bookRepository.findByIdOrNull(it)!!) }
+    collections.reversed().forEach { collectionDao.update(it) }
+    readLists.reversed().forEach { readListDao.update(it) }
+
+    fun <T> browse(
+      sort: Sort,
+      find: (Pageable) -> Page<T>,
+    ): List<T> = generateSequence(find(PageRequest.of(0, 2, sort))) { if (it.hasNext()) find(PageRequest.of(it.number + 1, 2, sort)) else null }.flatMap { it.content }.toList()
+
+    assertThat(browse(Sort.by("media.status")) { bookDtoDao.findAll(context, it) }.map { it.id }).isEqualTo(books)
+    assertThat(browse(Sort.by("booksCount")) { seriesDtoDao.findAll(context, it) }.map { it.id }).isEqualTo(series)
+    assertThat(browse(Sort.unsorted()) { collectionDao.findAll(context, it) }.map { it.id }).containsSubsequence(collections.map { it.id })
+    assertThat(browse(Sort.unsorted()) { readListDao.findAll(context, it) }.map { it.id }).containsSubsequence(readLists.map { it.id })
+
+    collections.forEach { collectionDao.delete(it.id) }
+    readLists.forEach { readListDao.delete(it.id) }
   }
 
   @Test

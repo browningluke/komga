@@ -12,12 +12,14 @@ import org.gotson.komga.infrastructure.jooq.sortByValues
 import org.gotson.komga.infrastructure.jooq.toCondition
 import org.gotson.komga.infrastructure.jooq.toSortField
 import org.gotson.komga.infrastructure.jooq.unicode3
+import org.gotson.komga.infrastructure.jooq.withTieBreaker
 import org.gotson.komga.infrastructure.search.LuceneEntity
 import org.gotson.komga.infrastructure.search.LuceneHelper
 import org.gotson.komga.jooq.main.Tables
 import org.gotson.komga.jooq.main.tables.records.CollectionRecord
 import org.gotson.komga.language.toCurrentTimeZone
 import org.jooq.DSLContext
+import org.jooq.OrderField
 import org.jooq.Record
 import org.jooq.ResultQuery
 import org.springframework.beans.factory.annotation.Qualifier
@@ -112,7 +114,7 @@ class SeriesCollectionDao(
           .where(conditions)
           .apply { if (queryIds != null) and(c.ID.`in`(queryIds)) }
           .groupBy(*c.fields())
-          .orderBy(orderBy)
+          .orderBy(orderBy.withTieBreaker(dslRO, c.ID))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchAndMap(dslRO, context.libraryIds, context.restrictions)
 
@@ -154,6 +156,7 @@ class SeriesCollectionDao(
       .apply { context.libraryIds?.let { and(s.LIBRARY_ID.`in`(it)) } }
       .apply { if (context.restrictions.isRestricted) and(context.restrictions.toCondition()) }
       .groupBy(*c.fields())
+      .orderBy(emptyList<OrderField<*>>().withTieBreaker(dslRO, c.ID))
       .fetchAndMap(dslRO, context.libraryIds, context.restrictions)
   }
 

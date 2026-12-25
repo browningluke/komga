@@ -13,6 +13,7 @@ import org.gotson.komga.infrastructure.jooq.inOrNoCondition
 import org.gotson.komga.infrastructure.jooq.sortByValues
 import org.gotson.komga.infrastructure.jooq.toSortField
 import org.gotson.komga.infrastructure.jooq.unicode3
+import org.gotson.komga.infrastructure.jooq.withTieBreaker
 import org.gotson.komga.infrastructure.search.LuceneEntity
 import org.gotson.komga.infrastructure.search.LuceneHelper
 import org.gotson.komga.infrastructure.web.toFilePath
@@ -259,7 +260,7 @@ class SeriesDtoDao(
           .selectBase(userId, joins)
           .where(conditions)
           .and(searchCondition)
-          .orderBy(orderBy)
+          .orderBy(orderBy.withTieBreaker(dslRO, s.ID))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchAndMap(dslRO)
 

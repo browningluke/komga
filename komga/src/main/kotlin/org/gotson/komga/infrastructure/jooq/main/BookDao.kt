@@ -11,6 +11,7 @@ import org.gotson.komga.infrastructure.jooq.SplitDslDaoBase
 import org.gotson.komga.infrastructure.jooq.TempTable.Companion.useTempTable
 import org.gotson.komga.infrastructure.jooq.rlbAlias
 import org.gotson.komga.infrastructure.jooq.toOrderBy
+import org.gotson.komga.infrastructure.jooq.withTieBreaker
 import org.gotson.komga.jooq.main.Tables
 import org.gotson.komga.jooq.main.tables.records.BookRecord
 import org.gotson.komga.language.toCurrentTimeZone
@@ -148,7 +149,7 @@ class BookDao(
               }
             }
           }.where(bookCondition.first)
-          .orderBy(orderBy)
+          .orderBy(orderBy.withTieBreaker(dslRO, b.ID))
           .apply { if (pageable.isPaged) limit(pageable.pageSize).offset(pageable.offset) }
           .fetchInto(b)
           .map { it.toDomain() }

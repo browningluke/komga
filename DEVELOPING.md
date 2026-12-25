@@ -32,7 +32,7 @@ SQLite is the default database. PostgreSQL 15 or later is used instead for the m
 The schemas `komga`, `komga_tasks`, and `komga_sessions` are created on startup, so the user needs the `CREATE` privilege on the database. The database must use the `UTF8` encoding. See `komga/docker/docker-compose.postgresql.yml` for an example.
 
 Limitations:
-- Existing SQLite databases are not imported.
+- Existing SQLite databases are not imported automatically. Use `scripts/sqlite-to-postgresql` to copy them.
 - Only a single instance of Komga can use a given schema.
 - Connection poolers in transaction mode, like PgBouncer, are not supported.
 - `write-pool-size` should stay at `1`: concurrent writes have not been tested.
